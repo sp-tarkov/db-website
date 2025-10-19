@@ -35,6 +35,7 @@ export const SearchArea: React.FC = () => {
 
   const [selectOptions, setSelectOptions] = useState<ItemOption[]>([]);
   const [isBusy, setIsBusy] = useState<boolean>(false);
+  const [isDebounce, setIsDebounce] = useState<boolean>(false);
 
   const preferedLocale = useLocaleStore((state) => state.preferedLocale);
   const themeMode = useJsonViewerThemeStore((state) => state.themeMode);
@@ -111,22 +112,33 @@ export const SearchArea: React.FC = () => {
   }, [handleIDInput, searchInput]);
 
   const handleInput = useCallback(async (input: string) => {
-    if(!input || input.length < searchTreshold || isBusy) {
-      setSelectedItem(undefined);
-      setSelectOptions([]);
-      setIsBusy(false);
-      return;
-    }
+    setIsDebounce(false);
+    setIsBusy((currentIsBusy) => {
+      // Don't start a new request if one is runnning
+      if (currentIsBusy) {
+        return true;
+      }
 
-    setIsBusy(true);
+      if(!input || input.length < searchTreshold) {
+        setSelectedItem(undefined);
+        setSelectOptions([]);
+        return false;
+      }
 
-    if(input.match(/([a-z0-9]{24})/)) {
-      await handleIDInput(input);
-    }else {
-      await handleNameInput(input);
-    }
-    setIsBusy(false);
-  }, [handleIDInput, handleNameInput, isBusy, setSelectedItem]);
+      (async () => {
+        if(input.match(/([a-z0-9]{24})/)) {
+          await handleIDInput(input);
+        } else {
+          await handleNameInput(input);
+        }
+
+        setIsBusy(false);
+      })();
+
+      return true;
+    });
+
+  }, [handleIDInput, handleNameInput, setIsBusy, setSelectedItem]);
 
   const debouncedHandleInput = useMemo(
     () => debounce(handleInput, 250),
@@ -175,19 +187,16 @@ export const SearchArea: React.FC = () => {
         options={selectOptions}
         getOptionLabel={(option) => option.name ?? option.id ?? ""}
         isOptionEqualToValue={(option, value) => findOptionValue(option, value)}
-        open={!isBusy && searchInput.length >= searchTreshold && (searchInput !== selectedItem?.locale.Name && searchInput !== selectedItem?.item._name)}
+        open={!isDebounce && !isBusy && searchInput.length >= searchTreshold && (searchInput !== selectedItem?.locale.Name && searchInput !== selectedItem?.item._name)}
         inputValue={searchInput ?? ""}
         onInputChange={async (event: SyntheticEvent, newValue: string) => {
           if(!event) return;
 
           setSelectedItem(undefined);
           setSearchInput(newValue);
+          setIsDebounce(true);
           await debouncedHandleInput(newValue.trim());
         }}
-        value={(() => {
-          const selectedOption = selectOptions.find((option) => option.id === searchInput || option.name === searchInput);
-          return selectedOption ?? null;
-        })()}
         onChange={async (_, newValue: ItemOption | null) => {
           if(!newValue) return;
 
