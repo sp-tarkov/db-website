@@ -1,8 +1,9 @@
-import { SyntheticEvent, useCallback, useEffect, useState } from "react";
+import { SyntheticEvent, useCallback, useEffect, useState, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import ReactJson from "@microlink/react-json-view";
 import { Autocomplete, Box, CircularProgress, TextField, Typography } from "@mui/material";
 import { styled } from "@mui/material/styles";
+import { debounce } from '@mui/material/utils';
 import { ItemOption } from "@src/dto/ItemOption";
 import { useLocaleStore } from "@src/store/locale";
 import { useJsonViewerThemeStore } from "@src/store/json-viewer-theme";
@@ -127,6 +128,11 @@ export const SearchArea: React.FC = () => {
     setIsBusy(false);
   }, [handleIDInput, handleNameInput, isBusy, setSelectedItem]);
 
+  const debouncedHandleInput = useMemo(
+    () => debounce(handleInput, 250),
+    [handleInput]
+  );
+
   const formatDisplayItems = () => {
     // If loading
     if(isBusy) {
@@ -176,7 +182,7 @@ export const SearchArea: React.FC = () => {
 
           setSelectedItem(undefined);
           setSearchInput(newValue);
-          await handleInput(newValue.trim());
+          await debouncedHandleInput(newValue.trim());
         }}
         value={(() => {
           const selectedOption = selectOptions.find((option) => option.id === searchInput || option.name === searchInput);
