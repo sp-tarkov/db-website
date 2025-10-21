@@ -197,6 +197,10 @@ export const SearchArea: React.FC = () => {
           setIsDebounce(true);
           await debouncedHandleInput(newValue.trim());
         }}
+        value={(() => {
+          const selectedOption = selectOptions.find((option) => option.id === searchInput || option.name === searchInput);
+          return selectedOption ?? null;
+        })()}
         onChange={async (_, newValue: ItemOption | null) => {
           if(!newValue) return;
 
